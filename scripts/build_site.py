@@ -2483,6 +2483,24 @@ def records_page(cfg, indexed, career, names, waiver, players):
                              '<th>#</th><th>Player</th><th class="l">Manager</th><th>Season</th>'
                              '<th>Week</th><th>Points</th>', player_body))
 
+    # How often each manager has topped, and propped up, the league in a week.
+    extremes = S.weekly_extremes(indexed)
+    ext_body = []
+    for i, (uid, x) in enumerate(sorted(extremes.items(),
+                                        key=lambda kv: (-kv[1]["high"], kv[1]["low"],
+                                                        names.get(kv[0]) or "")), 1):
+        most = ""
+        if x["high_seasons"]:
+            top = max(x["high_seasons"].values())
+            yrs = sorted(y for y, n in x["high_seasons"].items() if n == top)
+            most = f"{top} <span class=\"tag\">{', '.join(str(y) for y in yrs)}</span>"
+        ext_body.append(f"""<tr><td class="num">{i}</td><td>{who(uid)}</td>
+          <td class="num"><strong>{x['high']}</strong></td><td class="num">{most or '&mdash;'}</td>
+          <td class="num">{x['low']}</td></tr>""")
+    weeks.append(finish_card("Weekly high scores", "Regular-season weeks topped, and propped up. A tie counts for both.",
+                             '<th>#</th><th>Manager</th><th>Highs</th><th>Most in a season</th>'
+                             '<th>Lows</th>', ext_body))
+
     # Seasons.
     seasons = S.season_records(indexed)
 
@@ -2504,17 +2522,24 @@ def records_page(cfg, indexed, career, names, waiver, players):
                            '<th title="Points per player per game. DEF is a team, so it is left out.">Per player</th>'
                            '<th>Reg</th><th>Final</th>', body)
 
-    def season_score_card(title, items):
+    def season_score_card(title, items, key="pf", note="Points for, regular season."):
+        label = "PF" if key == "pf" else "PA"
         body = [f"""<tr><td class="num">{i}</td><td>{who(r['owner_id'])}</td>
-          <td class="num">{r['season']}</td><td class="num">{r['pf']:,.2f}</td></tr>"""
+          <td class="num">{r['season']}</td><td class="num">{r['w']}&ndash;{r['l']}</td>
+          <td class="num">{r[key]:,.2f}</td></tr>"""
                 for i, r in enumerate(items, 1)]
-        return finish_card(title, "Points for, regular season.",
-                           "<th>#</th><th>Manager</th><th>Season</th><th>PF</th>", body)
+        return finish_card(title, note,
+                           f"<th>#</th><th>Manager</th><th>Season</th><th>W&ndash;L</th><th>{label}</th>", body)
 
     season_high = (season_score_card("Highest season scores",
                                      sorted(seasons, key=lambda r: (-r["pf"], r["season"]))[:10])
                    + season_score_card("Lowest season scores",
                                        sorted(seasons, key=lambda r: (r["pf"], r["season"]))[:10]))
+    # Points against: the luck of the draw, since nobody can defend.
+    season_against = (season_score_card("Most points against", sorted(seasons, key=lambda r: (-r["pa"], r["season"]))[:10],
+                                        "pa", "The toughest seasons to have drawn. Regular season.")
+                      + season_score_card("Fewest points against", sorted(seasons, key=lambda r: (r["pa"], r["season"]))[:10],
+                                          "pa", "The kindest. Regular season."))
     dominators = team_card("Dominators", "Top 10 teams ever: win %, then points per player per game.",
                            sorted(seasons, key=lambda r: (-r["win_pct"], -r["per_player"]))[:10])
     loserminators = team_card("Loser-minators", "Worst 10 teams ever: the same, the other way up.",
@@ -2539,6 +2564,47 @@ def records_page(cfg, indexed, career, names, waiver, players):
                 + margin_card("Photo finishes", "All-time narrowest margins of victory.",
                               sorted(wins, key=lambda r: (round(r["points"] - r["against"], 2),
                                                           r["season"], r["week"]))[:10]))
+
+    # Playoffs: the winners bracket only, every season. Each manager's record in
+    # it, the biggest and smallest playoff scores, and every final.
+    wins_in = Counter(uid for s in indexed for uid, p in s["final"].items() if p == 1)
+    finals = S.finals(indexed)
+    in_final = Counter(u for f in finals for u in (f["owner_id"], f["opponent_id"]))
+
+    def po_pct(c):
+        r = c["playoffs"]
+        n = r["w"] + r["l"] + r["t"]
+        return (r["w"] + 0.5 * r["t"]) / n if n else 0.0
+
+    po_rows = sorted(((uid, c) for uid, c in career.items() if c["playoff_appearances"]),
+                     key=lambda kv: (-wins_in[kv[0]], -kv[1]["playoffs"]["w"], -po_pct(kv[1]),
+                                     names.get(kv[0]) or ""))
+    po_body = [f"""<tr><td class="num">{i}</td><td>{who(uid)}</td>
+          <td class="num">{c['playoff_appearances']}</td><td class="num">{rec(c['playoffs'])}</td>
+          <td class="num">{po_pct(c) * 100:.1f}%</td><td class="num">{in_final[uid]}</td>
+          <td class="num"><strong>{wins_in[uid]}</strong></td></tr>"""
+               for i, (uid, c) in enumerate(po_rows, 1)]
+    po_table = finish_card("Playoff records", "Every manager who has made the playoffs.",
+                           "<th>#</th><th>Manager</th><th>Seasons</th><th>W&ndash;L</th><th>Win %</th>"
+                           "<th>Finals</th><th>Titles</th>", po_body)
+    po_scores = [r for r in scores if r["phase"] == "playoffs"]
+    po_weeks = (score_card("Highest playoff scores", "Winners bracket.",
+                           sorted(po_scores, key=lambda r: (-r["points"], r["season"], r["week"]))[:10])
+                + score_card("Lowest playoff scores", "Winners bracket.",
+                             sorted(po_scores, key=lambda r: (r["points"], r["season"], r["week"]))[:10]))
+    final_body = [f"""<tr><td class="num">{f['season']}</td><td>{who(f['owner_id'])}</td>
+          <td class="num">{f['points']:.2f}</td><td class="l">{who(f['opponent_id'])}</td>
+          <td class="num">{f['against']:.2f}</td>
+          <td class="num"><strong>{f['points'] - f['against']:.2f}</strong></td></tr>"""
+                  for f in sorted(finals, key=lambda f: -f["season"])]
+    best_final = max(finals, key=lambda f: f["points"] - f["against"], default=None)
+    final_note = "Every final, newest first."
+    if best_final:
+        final_note += (f" Biggest margin: {names.get(best_final['owner_id'])}, "
+                       f"{best_final['points'] - best_final['against']:.2f} in {best_final['season']}.")
+    final_card = finish_card("The Championship", final_note,
+                             '<th>Season</th><th>Champion</th><th>Score</th><th class="l">Runner-up</th>'
+                             '<th>Score</th><th>Margin</th>', final_body)
 
     # Streakers.
     runs = S.streaks(indexed)
@@ -2569,9 +2635,13 @@ def records_page(cfg, indexed, career, names, waiver, players):
                       '<div class="finishes">' + "".join(weeks) + "</div>")
             + section("Seasons", "Regular season only. " + lineup_note,
                       '<div class="stack"><div class="finishes">' + season_high + "</div>"
+                      + '<div class="finishes">' + season_against + "</div>"
                       + dominators + loserminators + "</div>")
             + section("Margins", "Every game counts: regular season, playoffs and toilet bowl.",
                       '<div class="stack">' + gap_card + "</div>")
+            + section("Playoffs", "The winners bracket, " + str(cfg["league"]["established"]) + " onwards.",
+                      '<div class="stack"><div class="finishes">' + po_table + final_card + "</div>"
+                      + '<div class="finishes">' + po_weeks + "</div></div>")
             + section("Streakers", "Runs carry across seasons and through the playoffs. A bye is no game.",
                       '<div class="finishes">' + streak_card("Winning streaks", "W")
                       + streak_card("Losing streaks", "L") + "</div>")

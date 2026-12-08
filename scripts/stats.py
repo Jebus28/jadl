@@ -648,17 +648,19 @@ def season_records(seasons: list[dict]) -> list[dict]:
     for season in seasons:
         if not season["regular_done"]:
             continue
-        tally = defaultdict(lambda: {"w": 0, "l": 0, "t": 0, "pf": 0.0})
+        tally = defaultdict(lambda: {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0})
         for _wk, phase, a, b in games(season):
             if phase == "regular":
                 for (rid, pts), (_opp, against) in ((a, b), (b, a)):
                     _log(tally[rid], pts, against)
                     tally[rid]["pf"] += pts
+                    tally[rid]["pa"] += against
         in_conferences = season["era"] == "conference"
         conf = conference_finish(season) if in_conferences else {}
         table = season_table(season)
         overall = {row["owner_id"]: row["place"] for row in table}
         official = {row["roster_id"]: row["fpts"] for row in table}
+        official_against = {row["roster_id"]: row["fpts_against"] for row in table}
         for rid, t in tally.items():
             uid = season["roster_owner"].get(rid)
             played = t["w"] + t["l"] + t["t"]
@@ -670,10 +672,57 @@ def season_records(seasons: list[dict]) -> list[dict]:
                 "w": t["w"], "l": t["l"], "t": t["t"],
                 "win_pct": (t["w"] + 0.5 * t["t"]) / played,
                 "pf": official.get(rid, round(t["pf"], 2)),
+                "pa": official_against.get(rid, round(t["pa"], 2)),
+                "games": played,
                 "per_player": official.get(rid, t["pf"]) / played / max(season["players"], 1),
                 "regular_place": conf[uid][1] if uid in conf else overall.get(uid),
                 "final_place": season["final"].get(uid),
             })
+    return out
+
+
+def weekly_extremes(seasons: list[dict]) -> dict:
+    """
+    owner_id -> {"high": n, "low": n}: how many regular-season weeks each
+    manager has had the league's highest and lowest score. Only regular-season
+    weeks, when all ten play; a tie counts for everyone on it. A week with a
+    side yet to score (one still being played) is left out.
+    """
+    out = defaultdict(lambda: {"high": 0, "low": 0, "high_seasons": Counter()})
+    for season in seasons:
+        owner = season["roster_owner"]
+        weeks = defaultdict(list)
+        for wk, phase, a, b in games(season):
+            if phase == "regular":
+                weeks[wk] += [(owner.get(a[0]), a[1]), (owner.get(b[0]), b[1])]
+        for sides in weeks.values():
+            if not sides or any(not pts for _uid, pts in sides):
+                continue
+            top, bottom = max(p for _u, p in sides), min(p for _u, p in sides)
+            for uid, pts in sides:
+                if uid and pts == top:
+                    out[uid]["high"] += 1
+                    out[uid]["high_seasons"][season["season"]] += 1
+                if uid and pts == bottom:
+                    out[uid]["low"] += 1
+    return dict(out)
+
+
+def finals(seasons: list[dict]) -> list[dict]:
+    """Every championship game played: who won, who lost, and the scores."""
+    out = []
+    for season in seasons:
+        if not season["final"] or not season.get("title_game"):
+            continue
+        won, lost = season["title_game"]
+        owner, game = season["roster_owner"], None
+        for wk, phase, a, b in games(season):
+            if phase == "playoffs" and frozenset((a[0], b[0])) == frozenset((won, lost)):
+                mine, theirs = (a, b) if a[0] == won else (b, a)
+                game = {"season": season["season"], "week": wk, "owner_id": owner.get(won),
+                        "opponent_id": owner.get(lost), "points": mine[1], "against": theirs[1]}
+        if game:
+            out.append(game)
     return out
 
 

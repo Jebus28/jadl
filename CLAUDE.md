@@ -227,6 +227,17 @@ book functions. The rules, as Matt's sheets use them:
   the highest (regular season, Sleeper's own total, so the 13-game 2020 season
   and the one-flex years sit with the rest), **Mind the Gap cut to ten**, and
   **Photo finishes**, the ten narrowest wins (every game; a tie is neither).
+  Then, the same month:
+  - **Weekly high scores** (`stats.weekly_extremes`): how many regular-season
+    weeks each manager has had the league's top score, his best season for
+    it, and the bottom score. Regular season only, when all ten play; a tie
+    counts for each. Checked: 96 weeks, 96 highs, 96 lows, no ties so far.
+  - **Most and fewest points against** in a season, Sleeper's own
+    `fpts_against`, regular season, with the W–L beside it.
+  - **Playoffs**, the winners bracket only: each manager's playoff record
+    (seasons in it, W–L, finals, titles, from `all_time`'s `playoffs` record
+    and `stats.finals`), the highest and lowest playoff scores, and every final
+    newest first with the biggest margin named (Jebus, 45.78, 2023).
 - **Best player weeks** are starters only (Sleeper's `starters_points`, kept per
   side in `index_season` as `lineups`), in games that count. Bench points and
   playoff-week games outside both brackets won nothing, so they set no record.
