@@ -91,7 +91,7 @@ Sleeper's read API needs no key and no account. Base URL `https://api.sleeper.ap
 | `assets/site.css` | One stylesheet, themed light and dark via CSS custom properties. |
 | `assets/league/` | `league-logo.jpg`, the league logo exactly as Matt made it, named by `league.logo` in the config. |
 | `assets/teams/` | `<manager>.jpg`, the AI pictures, shown whole on the Scoreboard; `<manager>-crest.jpg` square crops, now only a fallback; and `<manager>-logo.*`, team logos that override Sleeper's. |
-| `data/` | Fetched JSON. Committed so builds are reproducible; regenerated every run. The exceptions are four files the build writes itself and keeps a week at a time, because what they hold cannot be fetched again later: `data/power_rankings.json` (a week's power ranking, fixed at noon on Wednesday), `data/ros_rankings.json` (the rest-of-season one, fixed alongside it), `data/playoff_odds.json` (each week's odds, for the change on the week before) and `data/projected_scores.json` (each team's projected score, which the projections feed drops on the Tuesday). |
+| `data/` | Fetched JSON. Committed so builds are reproducible; regenerated every run. The exceptions are five files the build writes itself and keeps, because what they hold cannot be fetched again later: `data/power_rankings.json` (a week's power ranking, fixed at noon on Wednesday), `data/ros_rankings.json` (the rest-of-season one, fixed alongside it), `data/playoff_odds.json` (each week's odds, for the change on the week before), `data/projected_scores.json` (each team's projected score, which the projections feed drops on the Tuesday) and `data/pro_bowl_results.json` (every Pro Bowl result, all seasons, never reset). |
 | `docs/` | Generated output. **Never edit by hand** — it is overwritten. |
 
 ## League knowledge
@@ -219,7 +219,14 @@ book functions. The rules, as Matt's sheets use them:
 - **Points per player per game** divide by the starting slots less DEF (a team,
   not a player): 9 in the one-flex years 2020–22, 10 from 2023. Dominators rank
   on win %, then that; Loser-minators the other way up.
-- Streaks carry across seasons. A playoff bye is no game.
+- Streaks carry across seasons. A playoff bye is no game. A second pair of
+  tables (Matt, December 2026) counts the regular season only, still carrying
+  from one season into the next, with the playoffs and toilet bowl passed over
+  like a bye (`stats.streaks(..., regular_only=True)`).
+- Added in December 2026 at Matt's request: **Lowest season scores** beside
+  the highest (regular season, Sleeper's own total, so the 13-game 2020 season
+  and the one-flex years sit with the rest), **Mind the Gap cut to ten**, and
+  **Photo finishes**, the ten narrowest wins (every game; a tie is neither).
 - **Best player weeks** are starters only (Sleeper's `starters_points`, kept per
   side in `index_season` as `lineups`), in games that count. Bench points and
   playoff-week games outside both brackets won nothing, so they set no record.
@@ -628,6 +635,27 @@ season.
 - **Before a ball is kicked the projection is the headline figure** and the
   points columns are blank, because a column of 0.00s says nothing. They swap
   the moment anybody scores.
+- **Once the week is finished the scorecard goes** (Matt, December 2026). The
+  Scoreboard shows only a gold-lined box for the rest of the season: which
+  conference won, the score, the MVP and the captains (`pro_bowl_result`).
+- **Every result is kept** in `data/pro_bowl_results.json` by
+  `build_site.pro_bowl_store`, keyed by the season the game belongs to, since
+  the picks sheet is cleared for the next one. This season's is rewritten on
+  every build while the picks are up (so stat corrections reach it) and keeps
+  each starter's points. **Pro Bowls I–IV** (the 2022–2025 seasons, played at
+  New Year) were seeded in December 2026 from Matt's sheets, keeping only the
+  scores and the top scorers: I–III from the sheets on the old History pages,
+  IV from the **Picks** tab of the `2026 Pro-Bowl` sheet in Drive (LFC
+  239.34–222.54). That sheet also has a Bestball tab with MFC winning
+  382.86–355.20; Matt confirmed the Picks tab is the official result. The
+  sheet was reused for V, so its Picks tab now shows V's names against IV's
+  points. MFC won I–III, LFC IV and V (340.42–246.52).
+- **The MVP is the highest-scoring player in the game, on either side** (Matt,
+  December 2026), joint on a tie (Collins and Jefferson, 30.00, in II). Always
+  computed; nothing to enter. Matt used to note it in his Sleeper player notes,
+  which the public API cannot read anyway.
+- **History** has every Pro Bowl, newest first, straight after the Honours,
+  with the series score (`pro_bowl_history`).
 
 ### The Calendar
 

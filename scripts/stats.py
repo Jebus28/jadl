@@ -677,17 +677,22 @@ def season_records(seasons: list[dict]) -> list[dict]:
     return out
 
 
-def streaks(seasons: list[dict]) -> dict:
+def streaks(seasons: list[dict], regular_only: bool = False) -> dict:
     """
     owner_id -> {"W": run, "L": run}: each manager's longest winning and losing
     runs, as lists of (season, week). Runs carry across seasons and through the
     playoffs and the toilet bowl. A bye is no game, so it neither extends nor
     breaks a run; a tie breaks both. Of equal runs, the first stands.
+
+    With regular_only, the playoffs and the toilet bowl are passed over as a bye
+    is: a run still carries from one regular season into the next.
     """
     results = defaultdict(list)
     for season in sorted(seasons, key=lambda s: s["season"]):
         owner = season["roster_owner"]
-        for wk, _phase, a, b in games(season):
+        for wk, phase, a, b in games(season):
+            if regular_only and phase != "regular":
+                continue
             for (rid, pts), (_opp, against) in ((a, b), (b, a)):
                 if owner.get(rid):
                     res = "W" if pts > against else "L" if pts < against else "T"

@@ -1484,6 +1484,156 @@ def pro_bowl_section(cfg, game, names):
             + '<p class="oddsnote">' + note + "</p></div></section>")
 
 
+# Every Pro Bowl played. The picks sheet is cleared for the next one, so a
+# result has to be kept when it is played; this file is where.
+PRO_BOWL_FILE = "pro_bowl_results.json"
+
+ROMAN = [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+
+
+def roman(n):
+    out = ""
+    for value, letters in ROMAN:
+        while n >= value:
+            out, n = out + letters, n - value
+    return out
+
+
+def pro_bowl_store(cfg, game, through):
+    """
+    Every Pro Bowl result, by the season it belongs to, in
+    data/pro_bowl_results.json. This season's is written once its week is
+    finished, and written again on every build while the picks are still up,
+    so Tuesday's stat corrections reach it; after that it stands as it was.
+    The four played at New Year before the site existed (2022-2025 seasons)
+    were seeded from Matt's sheets on the old History pages.
+    """
+    store = load(PRO_BOWL_FILE, {}) or {}
+    games = store.setdefault("games", {})
+    if not game or not through or through < game["week"] or not game["live"]:
+        return store
+    year = str(cfg["season"]["year"])
+    men = []
+    for row in game["rows"]:
+        for i, man in enumerate(row["side"][:len(game["divisions"])]):
+            if man and man["found"]:
+                men.append({"name": man["name"], "slot": row["slot"],
+                            "division": game["divisions"][i], "points": man["points"]})
+    entry = {
+        "played": game["day"].isoformat(), "week": game["week"], "title": game["title"],
+        "sides": [{"division": d, "captain": game["captains"].get(d), "points": game["totals"][i]["points"]}
+                  for i, d in enumerate(game["divisions"])],
+        "players": men,
+    }
+    if games.get(year) != entry:
+        games[year] = entry
+        DATA.mkdir(parents=True, exist_ok=True)
+        (DATA / PRO_BOWL_FILE).write_text(json.dumps(store, indent=1, sort_keys=True), encoding="utf-8")
+    return store
+
+
+def pro_bowl_games(cfg, store):
+    """
+    The Pro Bowls in the order played, each with its number, title, winner and
+    MVP. The MVP is the highest-scoring player in the game, on either side
+    (Matt's rule), joint on a tie. The seeded games kept only their top scorers.
+    """
+    titles = (cfg.get("pro_bowl") or {}).get("titles") or {}
+    out = []
+    for n, (season, g) in enumerate(sorted(((s, g) for s, g in (store.get("games") or {}).items()),
+                                           key=lambda kv: kv[0]), 1):
+        sides = sorted(g["sides"], key=lambda sd: -sd["points"])
+        win, lose = sides[0], sides[-1]
+        if win["points"] == lose["points"]:
+            win = None
+        players = g.get("players") or []
+        mvp = None
+        if players:
+            top = max(p["points"] for p in players)
+            mvp = {"name": " & ".join(p["name"] for p in players if p["points"] == top), "points": top}
+        out.append({"season": int(season), "number": n,
+                    "title": titles.get(season) or g.get("title") or "JADL Pro Bowl " + roman(n),
+                    "played": g.get("played"), "week": g.get("week"),
+                    "sides": g["sides"], "winner": win, "loser": lose if win else None, "mvp": mvp})
+    return out
+
+
+def pro_bowl_when(played):
+    """When a Pro Bowl was played: Thanksgiving week now, New Year before."""
+    if not played:
+        return ""
+    if len(played) == 7:  # a seeded game, kept to the month
+        day = date.fromisoformat(played + "-01")
+        return day.strftime("%B %Y")
+    day = date.fromisoformat(played)
+    return "Thanksgiving " + str(day.year) if day.month == 11 else str(day.day) + day.strftime(" %B %Y")
+
+
+def pro_bowl_result(cfg, pb, names):
+    """
+    The Scoreboard once the Pro Bowl is played: no scorecard, just who won it
+    and who was MVP, in gold.
+    """
+    if not pb or not pb["winner"]:
+        return ""
+    win, lose = pb["winner"], pb["loser"]
+    conf = cfg["conferences"].get(win["division"], {})
+    other = cfg["conferences"].get(lose["division"], {})
+    cls = "lc" if win["division"] == "1" else "mc"
+    caps = [names.get(sd["captain"]) for sd in (win, lose)]
+    capline = " v ".join(e(c) + " (c)" for c in caps if c)
+    mvp = ""
+    if pb["mvp"]:
+        pts_ = f' <span class="num">{pb["mvp"]["points"]:.2f}</span>' if pb["mvp"]["points"] is not None else ""
+        mvp = f'<p class="pbmvp"><span class="lbl">MVP</span> <strong>{e(pb["mvp"]["name"])}</strong>{pts_}</p>'
+    note = "Thanksgiving week · Week " + str(pb["week"]) if pb["week"] else ""
+    return f"""<section>{sechead(pb['title'], note)}
+  <div class="pbresult {cls}">
+    <span class="pblabel">Pro Bowl winners</span>
+    <p class="pbwinner">{e(conf.get('name') or conf.get('short') or '')} victory</p>
+    <p class="pbscore"><span class="num">{e(conf.get('short') or '')} {win['points']:.2f}</span>
+      <span class="pbdash">&ndash;</span>
+      <span class="num">{lose['points']:.2f} {e(other.get('short') or '')}</span></p>
+    {mvp}
+    <p class="pbcaps">{capline}</p>
+  </div></section>"""
+
+
+def pro_bowl_history(cfg, played, names):
+    """Every Pro Bowl on the History page, newest first, with the series score."""
+    if not played:
+        return ""
+    tally = Counter(pb["winner"]["division"] for pb in played if pb["winner"])
+    series = " · ".join(cfg["conferences"].get(d, {}).get("short", d) + " " + str(tally.get(d, 0))
+                             for d in sorted(cfg["conferences"]))
+    rows = []
+    for pb in reversed(played):
+        win, lose = pb["winner"], pb["loser"]
+        if win:
+            short = cfg["conferences"].get(win["division"], {}).get("short", "")
+            cls = "lc" if win["division"] == "1" else "mc"
+            winner = f'<span class="badge {cls}">{e(short)}</span>'
+            score = f"{win['points']:.2f}&ndash;{lose['points']:.2f}"
+        else:
+            winner, score = "Tied", ""
+        caps = " v ".join(e(names.get(sd["captain"]) or "") for sd in
+                          sorted(pb["sides"], key=lambda sd: sd["division"]) if sd.get("captain"))
+        if pb["mvp"]:
+            mvp = '<span class="nm">' + e(pb["mvp"]["name"]) + "</span>"
+            if pb["mvp"]["points"] is not None:
+                mvp += f' <span class="tag">{pb["mvp"]["points"]:.2f}</span>'
+        else:
+            mvp = '<span class="pbtbn">Not recorded</span>'
+        rows.append(f"""<tr><td class="l"><span class="nm">{e(pb['title'])}</span></td>
+          <td class="l">{e(pro_bowl_when(pb['played']))}</td><td class="l">{winner}</td>
+          <td class="num">{score}</td><td class="l">{mvp}</td><td class="l">{caps}</td></tr>""")
+    card = finish_card("Every Pro Bowl", "Series: " + series + ".",
+                       '<th class="l">Game</th><th class="l">Played</th><th class="l">Winner</th>'
+                       '<th>Score</th><th class="l">MVP</th><th class="l">Captains (LFC v MFC)</th>', rows)
+    return ("<section>" + sechead("The Pro Bowl", "Lombardi v Madden, captained by the conference winners.")
+            + card + "</section>")
+
+
 # --------------------------------------------------------------------------- #
 # the Calendar
 # --------------------------------------------------------------------------- #
@@ -2354,30 +2504,45 @@ def records_page(cfg, indexed, career, names, waiver, players):
                            '<th title="Points per player per game. DEF is a team, so it is left out.">Per player</th>'
                            '<th>Reg</th><th>Final</th>', body)
 
-    high_body = [f"""<tr><td class="num">{i}</td><td>{who(r['owner_id'])}</td>
+    def season_score_card(title, items):
+        body = [f"""<tr><td class="num">{i}</td><td>{who(r['owner_id'])}</td>
           <td class="num">{r['season']}</td><td class="num">{r['pf']:,.2f}</td></tr>"""
-                 for i, r in enumerate(sorted(seasons, key=lambda r: (-r["pf"], r["season"]))[:10], 1)]
-    season_high = finish_card("Highest season scores", "Points for, regular season.",
-                              "<th>#</th><th>Manager</th><th>Season</th><th>PF</th>", high_body)
+                for i, r in enumerate(items, 1)]
+        return finish_card(title, "Points for, regular season.",
+                           "<th>#</th><th>Manager</th><th>Season</th><th>PF</th>", body)
+
+    season_high = (season_score_card("Highest season scores",
+                                     sorted(seasons, key=lambda r: (-r["pf"], r["season"]))[:10])
+                   + season_score_card("Lowest season scores",
+                                       sorted(seasons, key=lambda r: (r["pf"], r["season"]))[:10]))
     dominators = team_card("Dominators", "Top 10 teams ever: win %, then points per player per game.",
                            sorted(seasons, key=lambda r: (-r["win_pct"], -r["per_player"]))[:10])
     loserminators = team_card("Loser-minators", "Worst 10 teams ever: the same, the other way up.",
                               sorted(seasons, key=lambda r: (r["win_pct"], r["per_player"]))[:10])
 
-    # Mind the Gap.
-    gaps = sorted((r for r in scores if r["points"] > r["against"]),
-                  key=lambda r: (-(r["points"] - r["against"]), r["season"], r["week"]))[:25]
-    gap_body = [f"""<tr><td class="num">{i}</td><td>{who(r['owner_id'])}</td>
+    # Mind the Gap, and the other end of it: the narrowest wins. A tie has no
+    # winner, so it is neither.
+    def margin_card(title, note, items):
+        body = [f"""<tr><td class="num">{i}</td><td>{who(r['owner_id'])}</td>
           <td class="num">{r['points']:.2f}</td><td class="l">{who(r['opponent_id'])}</td>
           <td class="num">{r['against']:.2f}</td><td class="num"><strong>{r['points'] - r['against']:.2f}</strong></td>
           <td class="num">{r['season']}</td><td class="num">{week_cell(r)}</td></tr>"""
-                for i, r in enumerate(gaps, 1)]
-    gap_card = finish_card("Mind the Gap", "All-time greatest margins of victory.",
+                for i, r in enumerate(items, 1)]
+        return finish_card(title, note,
                            '<th>#</th><th>Winner</th><th>Score</th><th class="l">Loser</th><th>Score</th>'
-                           '<th>Margin</th><th>Season</th><th>Week</th>', gap_body)
+                           '<th>Margin</th><th>Season</th><th>Week</th>', body)
+
+    wins = [r for r in scores if r["points"] > r["against"]]
+    gap_card = (margin_card("Mind the Gap", "All-time greatest margins of victory.",
+                            sorted(wins, key=lambda r: (-(r["points"] - r["against"]),
+                                                        r["season"], r["week"]))[:10])
+                + margin_card("Photo finishes", "All-time narrowest margins of victory.",
+                              sorted(wins, key=lambda r: (round(r["points"] - r["against"], 2),
+                                                          r["season"], r["week"]))[:10]))
 
     # Streakers.
     runs = S.streaks(indexed)
+    reg_runs = S.streaks(indexed, regular_only=True)
 
     def span(run):
         years = sorted({yr for yr, _wk in run})
@@ -2388,7 +2553,7 @@ def records_page(cfg, indexed, career, names, waiver, players):
             parts.append(str(wks[0]) if wks[0] == wks[-1] else f"{wks[0]}&ndash;{wks[-1]}")
         return label, ", ".join(parts)
 
-    def streak_card(title, kind):
+    def streak_card(title, kind, runs=runs):
         items = sorted(((uid, r[kind]) for uid, r in runs.items() if r[kind]),
                        key=lambda x: (-len(x[1]), x[1][0]))
         body = []
@@ -2405,10 +2570,16 @@ def records_page(cfg, indexed, career, names, waiver, players):
             + section("Seasons", "Regular season only. " + lineup_note,
                       '<div class="stack"><div class="finishes">' + season_high + "</div>"
                       + dominators + loserminators + "</div>")
-            + section("Margins", "", gap_card)
+            + section("Margins", "Every game counts: regular season, playoffs and toilet bowl.",
+                      '<div class="stack">' + gap_card + "</div>")
             + section("Streakers", "Runs carry across seasons and through the playoffs. A bye is no game.",
                       '<div class="finishes">' + streak_card("Winning streaks", "W")
-                      + streak_card("Losing streaks", "L") + "</div>"))
+                      + streak_card("Losing streaks", "L") + "</div>")
+            + section("Regular-season streakers",
+                      "Regular season only. Runs carry from one season into the next; "
+                      "the playoffs and the toilet bowl are passed over.",
+                      '<div class="finishes">' + streak_card("Winning streaks", "W", reg_runs)
+                      + streak_card("Losing streaks", "L", reg_runs) + "</div>"))
     if waiver:
         body += section("Waiver record", "The biggest winning FAAB bid.", f"""
     <div class="waiver">
@@ -3136,6 +3307,12 @@ def main():
     # The Pro Bowl sits straight after the week's fixtures, from the moment the
     # first picks land until the end of the season.
     game = pro_bowl(cfg, current, teams, players, projections, prev_finish, state)
+    # Once it is played, the result is kept, and the Scoreboard shows that in
+    # place of the scorecard for the rest of the season.
+    bowls = pro_bowl_games(cfg, pro_bowl_store(cfg, game, through))
+    this_bowl = next((pb for pb in bowls if pb["season"] == cfg["season"]["year"]), None)
+    bowl_home = (pro_bowl_result(cfg, this_bowl, names) if this_bowl
+                 else pro_bowl_section(cfg, game, names))
 
     # The rookie draft this season leads to: on the Standings page, and on the
     # Scoreboard from the divisional weeks to the final. Not before a ball is
@@ -3153,7 +3330,7 @@ def main():
     if phase == "season":
         home = (scoreboard(cfg, teams, results, week, career, prev_finish, odds, projected,
                            playoff_plan(cfg, teams, results, week))
-                + pro_bowl_section(cfg, game, names)
+                + bowl_home
                 + odds_section(cfg, teams, odds) + (draft if draft_on_home else "")
                 + power_section(cfg, power)
                 + power_section(cfg, ros, "Rest of Season Power Rankings"))
@@ -3181,6 +3358,7 @@ def main():
             team_page(cfg, team, career, names, won, best_weeks, players, totals), encoding="utf-8")
 
     history_body = (honours_section(cfg, indexed, names)
+                    + pro_bowl_history(cfg, bowls, names)
                     + "<section>" + sechead("The two eras") + era_note(cfg) + "</section>"
                     + history_sections(cfg, indexed, names))
     (DOCS / "history.html").write_text(page(cfg, "History", "History", history_body), encoding="utf-8")
