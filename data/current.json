@@ -7563,12 +7563,12 @@
      "8151",
      "6801",
      "8112",
-     "13299",
-     "12533",
+     "8130",
+     "8137",
      "3198",
-     "11557",
+     "3257",
      "6650",
-     "DEN"
+     "SF"
     ],
     "starters_points": [
      0.0,
@@ -8630,7 +8630,7 @@
      "3198",
      "3257",
      "6650",
-     "DEN"
+     "SF"
     ],
     "starters_points": [
      0.0,
@@ -9687,10 +9687,10 @@
      "8151",
      "6801",
      "8112",
-     "13299",
-     "12533",
+     "8130",
+     "8137",
      "3198",
-     "11557",
+     "3257",
      "6650",
      "DEN"
     ],
@@ -19631,7 +19631,7 @@
   "daily_waivers_base": 4,
   "daily_waivers_days": 10649,
   "daily_waivers_hour": 0,
-  "daily_waivers_last_ran": 13,
+  "daily_waivers_last_ran": 14,
   "disable_adds": 0,
   "disable_trades": 0,
   "divisions": 2,
