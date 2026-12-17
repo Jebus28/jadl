@@ -77,7 +77,7 @@ Sleeper's read API needs no key and no account. Base URL `https://api.sleeper.ap
 | Path | What it is |
 |---|---|
 | `league.config.json` | **The only file Matt should ever need to edit**, and even the season and league ID look after themselves now (see "The off-season, and rolling into a new season"). Conferences, managers, divisional-week names, consolation trophy names, and the draft-day trades Sleeper never recorded (`manual_trades`). Champions are *not* in it — they come from the brackets. |
-| `scripts/fetch_data.py` | Works out which league is the current one (walking *forward* from the config), then pulls league, users, rosters, matchups, brackets, trades, completed waiver claims, cross-team commissioner moves and the rookie drafts for every season, walking `previous_league_id` back to 2020. Also Sleeper's player projections for the regular-season weeks still to play (`data/projections.json`), for the playoff odds. |
+| `scripts/fetch_data.py` | Works out which league is the current one (walking *forward* from the config), then pulls league, users, rosters, matchups, brackets, trades, completed waiver claims, cross-team commissioner moves and the rookie drafts for every season, walking `previous_league_id` back to 2020. Also Sleeper's player projections for the regular-season weeks still to play (`data/projections.json`), for the playoff odds, and the trade block from Sleeper's GraphQL (`data/trade_block.json`). |
 | `scripts/stats.py` | All-time maths: career records, era splits, head-to-head, trades, season tables, team honours. |
 | `scripts/build_site.py` | Renders the HTML. |
 | `scripts/prepare_media.py` | Turns a champion GIF or loser photo into `assets/records/<season>-<champion\|loser>.*` — GIFs become silent looping WebPs under 2.5MB, photos are straightened and shrunk. |
@@ -769,6 +769,43 @@ and as a table per conference, while regular-season games remain.
   the week kept before. **Week 1 of 2026 was rebuilt** by running the model on
   the data committed on 11 September 2026 (`ddd50da`), before any week 1 result
   counted; it matches the odds the site showed then to the percent.
+
+**Neither power ranking shows in the playoff weeks** (Matt, December 2026).
+From the Scoreboard's week 15 to the final both sections go; the stores still
+run as before.
+
+### The trade deadline and the trade block (Scoreboard, playoff weeks)
+
+Added in December 2026 at Matt's request: through the playoff weeks the
+Scoreboard has a **countdown to the trade deadline** straight after the
+fixtures, ahead of the Pro Bowl result, with **every player on Sleeper's trade
+block** under it (`build_site.trade_deadline_section`).
+
+- **The deadline is the rulebook's**, para 26: 23:00 GMT on the Thursday of
+  week 16 (`build_site.trade_deadline`; the week is
+  `season.trade_deadline_week` in the config, since Sleeper's own
+  `trade_deadline` is switched off at 99). Thursday as the NFL has it: in 2026
+  that is 24 December, the evening before the week's first game here. The
+  Calendar's "Trade Deadline Day" shows the Friday the week starts on, as the
+  old page did; the two have not been reconciled.
+- **The clock runs in the page** (`DEADLINE_JS`). The build writes only the
+  deadline itself, never a time left, because anything that changed on every
+  build would be committed on every run. Without script it shows the date.
+  Once the deadline passes it says trading opens again after week 17.
+- **The trade block is not in Sleeper's documented API.** Its own app reads it
+  from `https://sleeper.com/graphql`, which answers with no account:
+  `league_players(league_id)` gives each player's league `settings`, and a
+  player on the block carries `otb` (the roster that listed him) and
+  `otb_added_at`. `fetch_data.fetch_trade_block` keeps those in
+  `data/trade_block.json`, and keeps the old file if the call fails.
+- **Sleeper never clears `otb`**: a player traded or dropped stays flagged for
+  the roster that listed him (in December 2026, 14 of the 22 flagged were
+  stale, some from April). So `build_site.trade_block` counts a player only
+  while the roster that listed him still holds him.
+- **The asking price** is the manager's note on the player, which Sleeper keeps
+  in the roster's metadata as `p_nick_<player_id>` ("Looking for: A QB+"),
+  shown in italics under the player. It is the same field as a player
+  nickname, so a manager who nicknames his players would show those.
 
 ### Rest of Season Power Rankings (Scoreboard)
 

@@ -1635,6 +1635,128 @@ def pro_bowl_history(cfg, played, names):
 
 
 # --------------------------------------------------------------------------- #
+# the trade deadline (Scoreboard, playoff weeks)
+# --------------------------------------------------------------------------- #
+def trade_deadline(cfg, state):
+    """
+    When in-season trading closes: 23:00 GMT on the Thursday of week 16
+    (rulebook para 26). Thursday as the NFL has it, the evening before the
+    week's first game here. Sleeper's own deadline is switched off (99), since
+    the league keeps it by hand, so the week is `season.trade_deadline_week` in
+    league.config.json.
+    """
+    week = cfg["season"].get("trade_deadline_week")
+    if not week:
+        return None
+    thursday = S.week_wednesday(cfg["season"]["year"], week, state) + timedelta(days=1)
+    return datetime(thursday.year, thursday.month, thursday.day, 23, tzinfo=timezone.utc)
+
+
+def trade_block(current, teams, players):
+    """
+    The players on Sleeper's trade block, by team: roster_id -> [(player_id,
+    note)]. Sleeper leaves a player flagged after he has been traded or dropped,
+    so only the ones still held by the roster that listed them count. The note
+    is the manager's own note on the player, which is where Sleeper keeps what
+    he is asking for ("Looking for: A QB+").
+    """
+    block = load("trade_block.json", {}) or {}
+    if str(block.get("league_id")) != str(current.get("league_id")):
+        return {}
+    rosters = {r["roster_id"]: r for r in current.get("rosters") or []}
+    out = {}
+    for entry in block.get("players") or []:
+        roster = rosters.get(entry.get("roster_id"))
+        pid = entry.get("player_id")
+        if not roster or roster["roster_id"] not in teams or pid not in (roster.get("players") or []):
+            continue
+        note = ((roster.get("metadata") or {}).get("p_nick_" + pid) or "").strip()
+        out.setdefault(roster["roster_id"], []).append((pid, note))
+    rank = {pos: i for i, pos in enumerate(POSITION_ORDER)}
+    for rid, listed in out.items():
+        listed.sort(key=lambda pn: (rank.get((players.get(pn[0]) or {}).get("position"), 99),
+                                    player_name(pn[0], players)))
+    return out
+
+
+DEADLINE_JS = """
+<script>
+(function () {
+  var box = document.querySelector(".deadline[data-deadline]");
+  if (!box) return;
+  var end = Date.parse(box.getAttribute("data-deadline"));
+  var cells = {};
+  ["d", "h", "m", "s"].forEach(function (u) { cells[u] = box.querySelector('[data-u="' + u + '"]'); });
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function tick() {
+    var left = Math.floor((end - Date.now()) / 1000);
+    if (left <= 0) { box.classList.add("closed"); clearInterval(timer); return; }
+    box.classList.add("ticking");
+    cells.d.textContent = Math.floor(left / 86400);
+    cells.h.textContent = pad(Math.floor(left % 86400 / 3600));
+    cells.m.textContent = pad(Math.floor(left % 3600 / 60));
+    cells.s.textContent = pad(left % 60);
+  }
+  var timer = setInterval(tick, 1000);
+  tick();
+})();
+</script>"""
+
+
+def trade_deadline_section(cfg, deadline, block, teams, players, now=None):
+    """
+    The countdown to the trade deadline, on the Scoreboard through the playoff
+    weeks, and every player on the trade block under it. The clock runs in the
+    page, so it is right whenever the page was built; the build itself writes
+    nothing that changes from one run to the next, or every refresh would
+    commit. Once the deadline has passed it says when trading opens again.
+    """
+    if not deadline:
+        return ""
+    now = now or datetime.now(timezone.utc)
+    week = cfg["season"]["trade_deadline_week"]
+    final = cfg["season"]["championship_week"]
+    when = deadline.strftime("%H:%M GMT, %A ") + str(deadline.day) + deadline.strftime(" %B")
+    closed = now >= deadline
+    units = "".join(f'<span class="dlunit"><span class="dlnum num" data-u="{u}">&ndash;</span>'
+                    f'<span class="dllbl">{label}</span></span>'
+                    for u, label in (("d", "days"), ("h", "hours"), ("m", "mins"), ("s", "secs")))
+    clock = f"""
+  <div class="deadline{' closed' if closed else ''}" data-deadline="{deadline.strftime('%Y-%m-%dT%H:%M:%SZ')}">
+    <span class="uplabel">Trading closes</span>
+    <span class="upwhen">{e(when)}</span>
+    <div class="dlclock" aria-hidden="true">{units}</div>
+    <p class="dlshut">The deadline has passed. Trading opens again once week {final} is over.</p>
+    <p class="upnote">No trades between the deadline and the end of the NFL regular season
+      (<a href="rules.html#rule-26">rulebook para 26</a>).</p>
+  </div>"""
+
+    cards = []
+    for rid, listed in sorted(block.items(), key=lambda kv: teams[kv[0]]["manager"]):
+        team = teams[rid]
+        pic = ('<img src="' + e(team["logo"]) + '" alt="" loading="lazy">') if team.get("logo") else ""
+        items = []
+        for pid, note in listed:
+            p = players.get(pid) or {}
+            sub = " &middot; ".join(e(x) for x in (p.get("position"), p.get("team")) if x)
+            asking = '<span class="sub ask">' + e(note) + "</span>" if note else ""
+            items.append(f'<li><span class="nm">{e(player_name(pid, players))}</span>'
+                         f'<span class="sub">{sub}</span>{asking}</li>')
+        cards.append(f"""
+      <div class="tside"><h4>{pic}<span class="nm"><a href="team-{e(team['slug'])}.html">{e(team['manager'])}</a></span>
+        <span class="rcv">{len(listed)} on the block</span></h4><ul>{''.join(items)}</ul></div>""")
+    if cards:
+        listing = ('<article class="trade blocklist"><header class="tradehead"><span class="tradeno">'
+                   'On the trade block</span><span class="tradewhen">From Sleeper</span></header>'
+                   '<div class="tradesides">' + "".join(cards) + "</div></article>")
+    else:
+        listing = '<p class="empty">Nobody has a player on the trade block.</p>'
+    return ("<section>" + sechead("Trade deadline", "Week " + str(week) + ".")
+            + '<div class="dlgrid">' + clock + listing + "</div></section>"
+            + ("" if closed else DEADLINE_JS))
+
+
+# --------------------------------------------------------------------------- #
 # the Calendar
 # --------------------------------------------------------------------------- #
 # The old site's Calendar page, computed. Every date the league keeps follows
@@ -3398,12 +3520,20 @@ def main():
     draft_on_home = phase == "season" and week >= DRAFT_ORDER_FROM_WEEK
 
     if phase == "season":
+        # The playoff weeks (Matt, December 2026): no power rankings, and a
+        # countdown to the trade deadline, with the trade block, ahead of the
+        # Pro Bowl result.
+        playoffs = week >= cfg["season"]["playoff_start_week"]
+        deadline = (trade_deadline_section(cfg, trade_deadline(cfg, state),
+                                           trade_block(current, teams, players), teams, players)
+                    if playoffs else "")
+        rankings = "" if playoffs else (power_section(cfg, power)
+                                        + power_section(cfg, ros, "Rest of Season Power Rankings"))
         home = (scoreboard(cfg, teams, results, week, career, prev_finish, odds, projected,
                            playoff_plan(cfg, teams, results, week))
-                + bowl_home
+                + deadline + bowl_home
                 + odds_section(cfg, teams, odds) + (draft if draft_on_home else "")
-                + power_section(cfg, power)
-                + power_section(cfg, ros, "Rest of Season Power Rankings"))
+                + rankings)
     else:
         home = offseason_home(cfg, phase, current, indexed, names, trade_log, board,
                               players, teams, state)

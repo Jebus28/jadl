@@ -181,6 +181,63 @@ def fetch_pro_bowl(cfg, current) -> None:
     print(f"  {len(picks)} slots, {named} named")
 
 
+# --------------------------------------------------------------------------- #
+# the trade block
+# --------------------------------------------------------------------------- #
+GRAPHQL = "https://sleeper.com/graphql"
+
+
+def fetch_trade_block(current) -> None:
+    """
+    The players each manager has put on Sleeper's trade block, for the trade
+    deadline countdown. The documented API has no trade block; Sleeper's own app
+    reads it from its GraphQL endpoint, which answers without an account. Each
+    player the league has touched comes back with a `settings` map, and a player
+    on the block carries `otb`, the roster that put him there, and `otb_added_at`.
+
+    Sleeper does not clear `otb` when a player is traded or dropped, so the
+    build keeps only the ones still held by the roster that listed them. This
+    keeps every flagged entry and leaves that to the build, which has the
+    rosters as they stand.
+
+    Not in Sleeper's documented API, so if it fails the old file stays. Left
+    alone when nothing has changed, so a refresh that found nothing has nothing
+    to commit.
+    """
+    league = str(current.get("league_id") or "")
+    if not league.isdigit():
+        return
+    query = 'query trade_block { league_players(league_id: "%s") { player_id settings } }' % league
+    try:
+        req = urllib.request.Request(GRAPHQL, data=json.dumps({"query": query}).encode(),
+                                     headers={"User-Agent": USER_AGENT,
+                                              "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            rows = ((json.load(resp).get("data") or {}).get("league_players"))
+    except Exception as exc:
+        print(f"  trade block unavailable ({exc}), keeping what we had")
+        return
+    if rows is None:
+        print("  trade block came back empty, keeping what we had")
+        return
+    block = sorted(({"player_id": r["player_id"], "roster_id": s["otb"],
+                     "added": s.get("otb_added_at")}
+                    for r in rows if r.get("player_id")
+                    for s in [r.get("settings") or {}] if s.get("otb")),
+                   key=lambda b: (b["roster_id"], b["player_id"]))
+    payload = {"league_id": league, "players": block}
+    path = DATA / "trade_block.json"
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    if old == payload:
+        print(f"  {len(block)} flagged, unchanged")
+        return
+    write("trade_block.json", payload)
+    print(f"  {len(block)} flagged")
+
+
 def cell(row, i):
     return row[i].strip() if 0 <= i < len(row) else ""
 
@@ -388,6 +445,9 @@ def main() -> int:
 
     print("Pro Bowl")
     fetch_pro_bowl(cfg, current)
+
+    print("Trade block")
+    fetch_trade_block(current)
 
     print("Player index")
     fetch_players()

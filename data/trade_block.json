@@ -1,0 +1,115 @@
+{
+ "league_id": "1312061337769091072",
+ "players": [
+  {
+   "added": 1776328536628,
+   "player_id": "3294",
+   "roster_id": 1
+  },
+  {
+   "added": 1776328713800,
+   "player_id": "4881",
+   "roster_id": 1
+  },
+  {
+   "added": 1776328656297,
+   "player_id": "5859",
+   "roster_id": 1
+  },
+  {
+   "added": 1797348341391,
+   "player_id": "8131",
+   "roster_id": 1
+  },
+  {
+   "added": 1780737030229,
+   "player_id": "11575",
+   "roster_id": 2
+  },
+  {
+   "added": 1780737032956,
+   "player_id": "11655",
+   "roster_id": 2
+  },
+  {
+   "added": 1776332576327,
+   "player_id": "11624",
+   "roster_id": 6
+  },
+  {
+   "added": 1776332560163,
+   "player_id": "11637",
+   "roster_id": 6
+  },
+  {
+   "added": 1776332584114,
+   "player_id": "6783",
+   "roster_id": 6
+  },
+  {
+   "added": 1776114728020,
+   "player_id": "10218",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114703592,
+   "player_id": "11199",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114693872,
+   "player_id": "1234",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114691006,
+   "player_id": "2307",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114714181,
+   "player_id": "4219",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114754372,
+   "player_id": "4227",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114738869,
+   "player_id": "4981",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114669247,
+   "player_id": "5022",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114696915,
+   "player_id": "7610",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114673838,
+   "player_id": "7611",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114677906,
+   "player_id": "8134",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114663236,
+   "player_id": "9997",
+   "roster_id": 7
+  },
+  {
+   "added": 1776114685188,
+   "player_id": "PIT",
+   "roster_id": 7
+  }
+ ]
+}
