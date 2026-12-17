@@ -126,9 +126,10 @@ explicitly — say "two eras, three tables".
   trophy is renamed every year after the leading college prospect:
   2020 Trevor Trophy (Trevor Lawrence), 2021 Corral Cup, 2022 Bijan Bowl,
   2023 Caleb Cup, 2024 Shedeur Bowl, 2025 Mendoza Marathon (Chris's old team
-  page called it the Love Bowl; Matt confirmed Mendoza Marathon). 2026 is TBC —
-  candidates were Arch Manning and Jeremiah Smith. A blank name shows as
-  "Consolation bracket" — 7th is still an honour.
+  page called it the Love Bowl; Matt confirmed Mendoza Marathon), 2026
+  Jeremiah Smith Bowl (Matt, December 2026; Arch Manning was the other
+  candidate). A blank name shows as "Consolation bracket" — 7th is still an
+  honour.
 
 ### Two sets of finishes
 
@@ -423,6 +424,17 @@ after week 14, and until he has, Sleeper's own seeding is wrong.
 - Each conference's games sit under its crest, playoff game first, then the
   bye, then the toilet bowl; the cross-conference games follow. A pairing
   that fits none of it (Sleeper filling in a week) is not shown.
+- **Weeks 16 and 17 have headings of their own** (Matt, December 2026;
+  `PLAYOFF_BANDS`, and each stage's band in `playoff_plan`). Week 16: the
+  Conference Championships under their crests, then **5th place playoff**
+  over the Fifth place game, then **Toilet Bowl** over the 7th place game and
+  the Loser of All Losers game. Week 17: The Championship leads with no
+  heading, then **3rd place playoff** over the Third place game. Those games
+  go under their heading whatever conferences the teams are from. Only week
+  15's Rule 3 games still sit under "Across the conferences".
+- **The 7th place game is billed by the cup name alone** ("Jeremiah Smith
+  Bowl"). With no name for the season it reads "Consolation bracket · 7th
+  place and the 1.01".
 - **Checked against 2022–2025**: worked out from the standings and results
   alone, every label matches the brackets as Matt finally set them.
 

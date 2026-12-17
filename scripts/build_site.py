@@ -577,6 +577,12 @@ def week_heading(cfg, week):
 PLAYOFF_STAGES = {"Divisional Round", "Conference Championship", "The Championship",
                   "Third place", "Fifth place"}
 
+# The headings over the games that are not a conference's own (Matt, December
+# 2026), in the order they come down the page. A game with no band of its own
+# sits under its conference's crest, or under "Across the conferences" if its
+# two teams are from different ones (week 15's Rule 3 games).
+PLAYOFF_BANDS = ("5th place playoff", "3rd place playoff", "Toilet Bowl")
+
 
 def playoff_plan(cfg, teams, results, week):
     """
@@ -613,7 +619,10 @@ def playoff_plan(cfg, teams, results, week):
     share = {rid: t["wins"] / max(1, t["wins"] + t["losses"]) for rid, t in rows.items()}
     byes, through = S.playoff_field(table, share)
     side = (cfg.get("side_competitions") or {})
-    cup = (side.get("consolation_by_season") or {}).get(str(cfg["season"]["year"])) or "Consolation bracket"
+    # The 7th place game goes by the season's cup name alone (Matt, December
+    # 2026); until the cup has one it says what is at stake.
+    cup = ((side.get("consolation_by_season") or {}).get(str(cfg["season"]["year"])) or "").strip() \
+        or "Consolation bracket · 7th place and the 1.01"
     toilet = (side.get("labels") or {}).get("consolation", "Toilet Bowl")
 
     def outcome(wk):
@@ -626,9 +635,11 @@ def playoff_plan(cfg, teams, results, week):
                            else (b["roster_id"], a["roster_id"]))
         return out
 
-    # Who is where, round by round: (label, the teams it takes, is it the final).
+    # Who is where, round by round: (label, the teams it takes, is it the final,
+    # the band it sits under, or None for its conference's block).
     start = cfg["season"]["playoff_start_week"]
-    first = [("Divisional Round", through - byes, False), (toilet, set(rows) - through, False)]
+    first = [("Divisional Round", through - byes, False, None),
+             (toilet, set(rows) - through, False, None)]
     stages = [first]
     if rnd >= 2:
         played = outcome(start)
@@ -636,24 +647,26 @@ def playoff_plan(cfg, teams, results, week):
         tb = {g for g in played if set(g) <= set(rows) - through}
         won = {w for w, _l in po}
         stages.append([
-            ("Conference Championship", won | byes, False),
-            ("Fifth place", {l for _w, l in po}, False),
-            (cup + " · 7th place and the 1.01", {w for w, _l in tb}, False),
-            ("Loser of All Losers game", {l for _w, l in tb}, False)])
+            ("Conference Championship", won | byes, False, None),
+            ("Fifth place", {l for _w, l in po}, False, "5th place playoff"),
+            (cup, {w for w, _l in tb}, False, "Toilet Bowl"),
+            ("Loser of All Losers game", {l for _w, l in tb}, False, "Toilet Bowl")])
     if rnd == 3:
         last = {g for g in outcome(start + 1) if set(g) <= won | byes}
-        stages.append([("The Championship", {w for w, _l in last}, True),
-                       ("Third place", {l for _w, l in last}, False)])
-    games = {}
+        stages.append([("The Championship", {w for w, _l in last}, True, None),
+                       ("Third place", {l for _w, l in last}, False, "3rd place playoff")])
+    games, bands = {}, {}
     for fx in results.get(week, []):
         pair = {fx["home"]["roster_id"], fx["away"]["roster_id"]}
-        for label, members, final in stages[rnd - 1]:
+        for label, members, final, band in stages[rnd - 1]:
             # A Conference Championship is a bye team against a Divisional Round winner.
             if pair <= members and (label != "Conference Championship" or len(pair & byes) == 1):
                 games[frozenset(pair)] = (label, final)
+                if band:
+                    bands[frozenset(pair)] = band
                 break
     waiting = [(rid, "Conference Championship") for rid in sorted(byes)] if rnd == 1 else []
-    return {"games": games, "byes": waiting}
+    return {"games": games, "bands": bands, "byes": waiting}
 
 
 def bye_card(team, cfg, places, through_to):
@@ -850,6 +863,8 @@ def scoreboard(cfg, teams, results, week, career, prev_finish, odds=None, projec
         # playoff week every game is billed, and only The Championship shouts.
         shared = home["division"] if home["division"] == away["division"] else "mixed"
         group = shared if plan else ("featured" if billing else shared)
+        if plan:
+            group = plan.get("bands", {}).get(frozenset((home["roster_id"], away["roster_id"]))) or group
         style = (" featured" if final else " billed") if plan else (" featured" if billing else "")
         ranks.append(0 if plan and billing in PLAYOFF_STAGES else 2)
         rows.append((group, f"""
@@ -893,7 +908,9 @@ def scoreboard(cfg, teams, results, week, career, prev_finish, odds=None, projec
     if not rows:
         inner = '<p class="empty">No fixtures published for this week yet.</p>'
     elif plan:
-        # Each conference's games under its crest, then the games between them.
+        # Each conference's games under its crest, then the games between them,
+        # then the games with a heading of their own: the 5th and 3rd place
+        # playoffs and the toilet bowl. The Championship leads week 17 bare.
         blocks = []
         for division in sorted(cfg["conferences"]):
             games = [html for group, html in rows if group == division]
@@ -902,7 +919,12 @@ def scoreboard(cfg, teams, results, week, career, prev_finish, odds=None, projec
         across = [html for group, html in rows if group == "mixed"]
         if across and blocks:
             blocks.append('<div class="confband plain"><h3>Across the conferences</h3></div>')
-        inner = "".join(blocks) + "".join(across)
+        blocks += across
+        for band in PLAYOFF_BANDS:
+            games = [html for group, html in rows if group == band]
+            if games:
+                blocks.append('<div class="confband plain"><h3>' + e(band) + "</h3></div>" + "".join(games))
+        inner = "".join(blocks)
     elif is_divisional_week(cfg, week):
         # The named game leads, then the two conferences under their own headers.
         blocks = ["".join(html for group, html in rows if group == "featured")]
