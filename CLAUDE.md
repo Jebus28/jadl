@@ -656,6 +656,10 @@ season.
   holds five Allens and only one is a quarterback; the Lombardi holds a Jordan
   Love and a Jeremiyah Love, and the flex slot settles it. Defences are matched
   by nickname through `NFL_NICKNAMES`, since Sleeper keeps no name for them.
+  **The squads searched are the ones held in the Pro Bowl's own week**, from
+  that week's matchups, never today's rosters: Harold Fannin was traded across
+  conferences after the 2026 game, could no longer be found, and took 10.90 off
+  the LFC's kept result until this was fixed in December 2026.
   Anything left over goes in `pro_bowl.aliases`. **The build prints every name
   it could not place, and every one it settled on the projection alone** — a
   silently wrong player would score somebody else's points.

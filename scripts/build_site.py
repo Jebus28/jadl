@@ -1266,13 +1266,20 @@ def name_key(text):
     return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
 
 
-def conference_pool(current, teams, division):
-    """Every player held by a team in one conference, and how to find him by name."""
+def conference_pool(current, teams, division, week):
+    """
+    Every player held by a team in one conference in the given week. The week's
+    own matchups say who that was, so a player traded or dropped afterwards
+    still counts for the side he played for; a team with no squad listed there
+    yet falls back to its roster now.
+    """
+    then = {m["roster_id"]: m.get("players")
+            for m in (current.get("matchups") or {}).get(str(week)) or []}
     pool = set()
     for r in current.get("rosters") or []:
         team = teams.get(r["roster_id"])
         if team and team["division"] == division:
-            pool.update(r.get("players") or [])
+            pool.update(then.get(r["roster_id"]) or r.get("players") or [])
     return pool
 
 
@@ -1401,7 +1408,7 @@ def pro_bowl(cfg, current, teams, players, projections, prev_finish, state, toda
 
     divisions = sorted(cfg["conferences"])
     aliases = (cfg.get("pro_bowl") or {}).get("aliases") or {}
-    index = [squad_index(conference_pool(current, teams, d), players) for d in divisions]
+    index = [squad_index(conference_pool(current, teams, d, week), players) for d in divisions]
 
     projected = ((projections or {}).get("weeks") or {}).get(str(week)) or {}
     if str((projections or {}).get("season")) != str(year):
