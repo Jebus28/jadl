@@ -2701,13 +2701,21 @@ def records_page(cfg, indexed, career, names, waiver, players):
                            '<th>#</th><th>Winner</th><th>Score</th><th class="l">Loser</th><th>Score</th>'
                            '<th>Margin</th><th>Season</th><th>Week</th>', body)
 
+    def widest(rows):
+        return sorted(rows, key=lambda r: (-round(r["points"] - r["against"], 2), r["season"], r["week"]))[:10]
+
+    def narrowest(rows):
+        return sorted(rows, key=lambda r: (round(r["points"] - r["against"], 2), r["season"], r["week"]))[:10]
+
     wins = [r for r in scores if r["points"] > r["against"]]
-    gap_card = (margin_card("Mind the Gap", "All-time greatest margins of victory.",
-                            sorted(wins, key=lambda r: (-(r["points"] - r["against"]),
-                                                        r["season"], r["week"]))[:10])
-                + margin_card("Photo finishes", "All-time narrowest margins of victory.",
-                              sorted(wins, key=lambda r: (round(r["points"] - r["against"], 2),
-                                                          r["season"], r["week"]))[:10]))
+    gap_card = (margin_card("Mind the Gap", "All-time greatest margins of victory.", widest(wins))
+                + margin_card("Photo finishes", "All-time narrowest margins of victory.", narrowest(wins)))
+    # The same two for the winners bracket alone, shown with the playoff records.
+    po_wins = [r for r in wins if r["phase"] == "playoffs"]
+    po_gap_card = (margin_card("Playoff Mind the Gap", "Greatest margins of victory, 3rd and 5th place games included.",
+                               widest(po_wins))
+                   + margin_card("Playoff photo finishes", "Narrowest margins of victory, 3rd and 5th place games included.",
+                                 narrowest(po_wins)))
 
     # Playoffs: the winners bracket only, every season. Each manager's record in
     # it, the biggest and smallest playoff scores, and every final.
@@ -2785,7 +2793,7 @@ def records_page(cfg, indexed, career, names, waiver, players):
                       '<div class="stack">' + gap_card + "</div>")
             + section("Playoffs", "The winners bracket, " + str(cfg["league"]["established"]) + " onwards.",
                       '<div class="stack"><div class="finishes">' + po_table + final_card + "</div>"
-                      + '<div class="finishes">' + po_weeks + "</div></div>")
+                      + '<div class="finishes">' + po_weeks + "</div>" + po_gap_card + "</div>")
             + section("Streakers", "Runs carry across seasons and through the playoffs. A bye is no game.",
                       '<div class="finishes">' + streak_card("Winning streaks", "W")
                       + streak_card("Losing streaks", "L") + "</div>")

@@ -238,7 +238,11 @@ book functions. The rules, as Matt's sheets use them:
   - **Playoffs**, the winners bracket only: each manager's playoff record
     (seasons in it, W–L, finals, titles, from `all_time`'s `playoffs` record
     and `stats.finals`), the highest and lowest playoff scores, and every final
-    newest first with the biggest margin named (Jebus, 45.78, 2023).
+    newest first with the biggest margin named (Jebus, 45.78, 2023). Under
+    those, **Playoff Mind the Gap** and **Playoff photo finishes**, the ten
+    widest and ten narrowest playoff wins (Matt, 22 December 2026). The 3rd and
+    5th place games count, as they do in the playoff records; the toilet bowl
+    does not.
 - **Best player weeks** are starters only (Sleeper's `starters_points`, kept per
   side in `index_season` as `lineups`), in games that count. Bench points and
   playoff-week games outside both brackets won nothing, so they set no record.
