@@ -234,6 +234,12 @@
      "slot": "TE"
     },
     {
+     "division": "1",
+     "name": "Harold Fannin",
+     "points": 10.9,
+     "slot": "TE"
+    },
+    {
      "division": "2",
      "name": "Isaiah Likely",
      "points": 4.0,
@@ -328,7 +334,7 @@
     {
      "captain": "600805479135911936",
      "division": "1",
-     "points": 329.52
+     "points": 340.42
     },
     {
      "captain": "600292303692689408",
