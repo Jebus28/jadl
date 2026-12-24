@@ -88309,7 +88309,8 @@
    "waiver_budget": 1000,
    "waiver_clear_days": 0,
    "waiver_day_of_week": 2,
-   "waiver_type": 2
+   "waiver_type": 2,
+   "was_auto_archived": 1
   },
   "status": "complete",
   "transactions": {
