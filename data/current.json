@@ -9458,7 +9458,7 @@
     "points": 0.0,
     "roster_id": 4,
     "starters": [
-     "3294",
+     "7523",
      "9506",
      "8138",
      "4983",
@@ -9466,7 +9466,7 @@
      "12518",
      "7525",
      "9221",
-     "6804",
+     "3294",
      "11792",
      "KC"
     ],
@@ -18982,7 +18982,7 @@
     "wins": 10
    },
    "starters": [
-    "3294",
+    "7523",
     "9506",
     "8138",
     "4983",
@@ -18990,7 +18990,7 @@
     "12518",
     "7525",
     "9221",
-    "6804",
+    "3294",
     "11792",
     "KC"
    ],
@@ -19611,7 +19611,7 @@
   "daily_waivers_base": 4,
   "daily_waivers_days": 10649,
   "daily_waivers_hour": 0,
-  "daily_waivers_last_ran": 30,
+  "daily_waivers_last_ran": 31,
   "disable_adds": 0,
   "disable_trades": 0,
   "divisions": 2,
